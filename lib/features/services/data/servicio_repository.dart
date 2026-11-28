@@ -1,35 +1,42 @@
 // Importa el paquete oficial de Cloud Firestore para leer y escribir en la base de datos
 import 'package:cloud_firestore/cloud_firestore.dart';
-// Importa el modelo de dominio usando ruta relativa (sube de data -> services y entra a domain)
+// Importa el modelo de dominio usando ruta relativa
 import '../domain/servicio_model.dart';
 
 // Clase encargada de comunicarse con Firestore para todo lo relacionado a "servicios"
 class ServicioRepository {
-  // Obtiene la instancia de Firestore; si no se inyecta una externa, usa la principal
   ServicioRepository({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+      : _firestore = firestore ?? FirebaseFirestore.instance {
+    // Desactiva la persistencia local en Web para evitar bloqueos de caché entre pestañas
+    _firestore.settings = const Settings(
+      persistenceEnabled: false,
+    );
+  }
 
   final FirebaseFirestore _firestore;
 
   // Nombre de la colección en Firestore donde se guardarán los documentos de servicios
   static const String _coleccion = 'servicios';
 
-  // Escucha en tiempo real los cambios en la colección 'servicios' y los convierte a List<ServicioModel>
+  // Escucha en tiempo real los cambios en la colección 'servicios'
   Stream<List<ServicioModel>> observarServicios() {
     return _firestore.collection(_coleccion).snapshots().map((snapshot) {
       return snapshot.docs.map((doc) {
-        // doc.data() devuelve un Map<String, dynamic> y doc.id es el ID único del documento en Firestore
         return ServicioModel.fromMap(doc.data(), doc.id);
       }).toList();
     });
   }
 
-  // Crea un nuevo servicio en Firestore (deja que Firestore genere un ID automático)
-  Future<void> crearServicio(ServicioModel servicio) async {
-    await _firestore.collection(_coleccion).add(servicio.toMap());
+  // Guarda un nuevo servicio en Firestore de forma directa y devuelve el ID creado
+  Future<String> crearServicio(ServicioModel servicio) async {
+    // Crea una referencia de documento nuevo con ID automático
+    final docRef = _firestore.collection(_coleccion).doc();
+    // Escribe el mapa de datos en ese documento
+    await docRef.set(servicio.toMap());
+    return docRef.id;
   }
 
-  // Actualiza un servicio existente usando su ID como referencia del documento
+  // Actualiza un servicio existente usando su ID
   Future<void> actualizarServicio(ServicioModel servicio) async {
     await _firestore
         .collection(_coleccion)

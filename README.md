@@ -78,3 +78,9 @@ Aplicación web y móvil desarrollada en **Flutter** con backend en **Firebase**
 3. **Aprobación:** El cliente consulta el desglose de precios en la app y aprueba el monto total.
 4. **Ejecución:** Se asigna un mecánico, quien realiza la visita, llena el *Checklist* y sube fotos de evidencia a la *Ficha Post Servicio*.
 5. **Cierre:** Pago (efectivo o pasarela) y calificación bidireccional.
+
+git clone https://github.com/flutter/flutter.git -b stable --depth 1 $HOME/flutter
+export PATH="$HOME/flutter/bin:$PATH"
+flutter --version
+
+flutter run -d web-server --web-hostname 0.0.0.0 --web-port 8080

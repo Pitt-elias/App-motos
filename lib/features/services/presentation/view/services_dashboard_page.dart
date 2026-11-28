@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 // Importa el repositorio que se comunica con Cloud Firestore (capa data)
 import '../../data/servicio_repository.dart';
-// Importa el modelo de negocio (capa domain)
+// Importa el modelo de dominio (capa domain)
 import '../../domain/servicio_model.dart';
 
 class ServicesDashboardPage extends StatefulWidget {
@@ -15,13 +15,13 @@ class _ServicesDashboardPageState extends State<ServicesDashboardPage> {
   // Instancia del repositorio para leer y escribir servicios en Firestore
   final ServicioRepository _servicioRepository = ServicioRepository();
 
-  // Guarda la categoría activa en el filtro superior
+  // Guarda qué categoría eligió el usuario en el filtro superior
   String _categoriaSeleccionada = 'Todas';
 
-  // Interruptor temporal para mostrar/ocultar controles de administrador
+  // Interruptor temporal para mostrar u ocultar herramientas de administrador
   bool _esModoAdmin = false;
 
-  // Guarda los IDs de los servicios marcados por el cliente
+  // Guarda los IDs de los servicios marcados por el cliente para cotizar
   final List<String> _serviciosSeleccionadosIds = [];
 
   // Categorías disponibles para filtrar el catálogo
@@ -34,7 +34,7 @@ class _ServicesDashboardPageState extends State<ServicesDashboardPage> {
     'Sistema eléctrico e iluminación',
   ];
 
-  // Marca o desmarca un servicio en la selección del cliente
+  // Agrega o quita un servicio de la selección actual
   void _alternarSeleccionServicio(String servicioId) {
     setState(() {
       if (_serviciosSeleccionadosIds.contains(servicioId)) {
@@ -45,7 +45,7 @@ class _ServicesDashboardPageState extends State<ServicesDashboardPage> {
     });
   }
 
-  // Abre el modal para CREAR o EDITAR un servicio directamente en Firestore
+  // Abre el modal para CREAR o EDITAR un servicio en Firestore
   Future<void> _abrirFormularioServicio({
     ServicioModel? servicioExistente,
   }) async {
@@ -63,6 +63,7 @@ class _ServicesDashboardPageState extends State<ServicesDashboardPage> {
           : '',
     );
 
+    // Excluimos 'Todas' porque un servicio pertenece a una categoría específica
     final categoriasDisponibles =
         _categorias.where((c) => c != 'Todas').toList();
 
@@ -185,6 +186,7 @@ class _ServicesDashboardPageState extends State<ServicesDashboardPage> {
                             precioController.text.replaceAll(',', '.').trim(),
                           );
 
+                          // Validaciones básicas antes de enviar a Firestore
                           if (titulo.isEmpty) {
                             setDialogState(() {
                               mensajeError = 'Por favor escribe un título.';
@@ -198,7 +200,7 @@ class _ServicesDashboardPageState extends State<ServicesDashboardPage> {
                             return;
                           }
 
-                          // Activamos indicador de guardado mientras Firestore responde
+                          // Bloquea el botón mientras se guarda y limpia errores previos
                           setDialogState(() {
                             guardando = true;
                             mensajeError = null;
@@ -220,8 +222,7 @@ class _ServicesDashboardPageState extends State<ServicesDashboardPage> {
                             );
 
                             if (esEdicion) {
-                              await _servicioRepository
-                                  .actualizarServicio(modelo);
+                              await _servicioRepository.actualizarServicio(modelo);
                             } else {
                               await _servicioRepository.crearServicio(modelo);
                             }
@@ -230,10 +231,10 @@ class _ServicesDashboardPageState extends State<ServicesDashboardPage> {
                               Navigator.of(dialogContext).pop();
                             }
                           } catch (e) {
-                            // Muestra el error en pantalla (ej. si las reglas de Firestore bloquean escritura)
+                            // Libera el botón y muestra el error exacto dentro del diálogo
                             setDialogState(() {
                               guardando = false;
-                              mensajeError = 'Error al guardar en Firebase: $e';
+                              mensajeError = 'Error (${e.runtimeType}): $e';
                             });
                           }
                         },
@@ -250,6 +251,7 @@ class _ServicesDashboardPageState extends State<ServicesDashboardPage> {
       },
     );
 
+    // Libera memoria de los controladores al cerrar el diálogo
     tituloController.dispose();
     descripcionController.dispose();
     precioController.dispose();
@@ -305,19 +307,16 @@ class _ServicesDashboardPageState extends State<ServicesDashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    // StreamBuilder escucha en vivo los cambios de la colección 'servicios' en Firestore
+    // Escucha en tiempo real la colección 'servicios' desde Firestore
     return StreamBuilder<List<ServicioModel>>(
       stream: _servicioRepository.observarServicios(),
       builder: (context, snapshot) {
-        // Lista actualizada que viene desde Firestore (vacía mientras carga)
         final serviciosFirestore = snapshot.data ?? [];
 
-        // Calculamos el subtotal usando los servicios reales que vienen de Firestore
         final totalBaseSeleccionado = serviciosFirestore
             .where((s) => _serviciosSeleccionadosIds.contains(s.id))
             .fold<double>(0, (suma, item) => suma + item.precioBase);
 
-        // Filtramos por la categoría elegida en los chips
         final serviciosFiltrados = serviciosFirestore
             .where((s) =>
                 _categoriaSeleccionada == 'Todas' ||
@@ -365,7 +364,7 @@ class _ServicesDashboardPageState extends State<ServicesDashboardPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Barra horizontal con chips de categorías
+                // Chips horizontales para filtrar por categoría
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -392,7 +391,6 @@ class _ServicesDashboardPageState extends State<ServicesDashboardPage> {
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
-                // Contenido principal según el estado de conexión con Firestore
                 Expanded(
                   child: _construirListaServicios(snapshot, serviciosFiltrados),
                 ),
@@ -452,7 +450,6 @@ class _ServicesDashboardPageState extends State<ServicesDashboardPage> {
     );
   }
 
-  // Decide qué mostrar según si Firestore está cargando, falló, está vacío o tiene datos
   Widget _construirListaServicios(
     AsyncSnapshot<List<ServicioModel>> snapshot,
     List<ServicioModel> serviciosFiltrados,
