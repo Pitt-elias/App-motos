@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 // Importa el repositorio que se comunica con Cloud Firestore (capa data)
-import '../../data/servicio_repository.dart';
+import '../../data/repositories/servicio_repository.dart';
 // Importa el modelo de dominio (capa domain)
-import '../../domain/servicio_model.dart';
+import '../../domain/entities/servicio_model.dart';
 
 class ServicesDashboardPage extends StatefulWidget {
   const ServicesDashboardPage({super.key});
@@ -32,6 +32,8 @@ class _ServicesDashboardPageState extends State<ServicesDashboardPage> {
     'Suspensión y estructura',
     'Carrocería y accesorios',
     'Sistema eléctrico e iluminación',
+    'Motor',
+    'Transmisión',
   ];
 
   // Agrega o quita un servicio de la selección actual
@@ -201,42 +203,46 @@ class _ServicesDashboardPageState extends State<ServicesDashboardPage> {
                           }
 
                           // Bloquea el botón mientras se guarda y limpia errores previos
-                          setDialogState(() {
-                            guardando = true;
-                            mensajeError = null;
-                          });
-
-                          try {
-                            final modelo = ServicioModel(
-                              id: servicioExistente?.id ?? '',
-                              titulo: titulo,
-                              descripcion: descripcion.isEmpty
-                                  ? 'Servicio técnico a domicilio.'
-                                  : descripcion,
-                              precioBase: precio,
-                              categoria: categoriaElegida,
-                              duracionEstimadaMinutos:
-                                  servicioExistente?.duracionEstimadaMinutos ??
-                                      60,
-                              variaPorCilindraje: variaCilindraje,
-                            );
-
-                            if (esEdicion) {
-                              await _servicioRepository.actualizarServicio(modelo);
-                            } else {
-                              await _servicioRepository.crearServicio(modelo);
-                            }
-
-                            if (dialogContext.mounted) {
-                              Navigator.of(dialogContext).pop();
-                            }
-                          } catch (e) {
-                            // Libera el botón y muestra el error exacto dentro del diálogo
                             setDialogState(() {
-                              guardando = false;
-                              mensajeError = 'Error (${e.runtimeType}): $e';
+                              guardando = true;
+                              mensajeError = null;
                             });
-                          }
+
+                            try {
+                              final modelo = ServicioModel(
+                                id: servicioExistente?.id ?? '',
+                                titulo: titulo,
+                                descripcion: descripcion.isEmpty
+                                    ? 'Servicio técnico a domicilio.'
+                                    : descripcion,
+                                precioBase: precio,
+                                categoria: categoriaElegida,
+                                duracionEstimadaMinutos:
+                                    servicioExistente?.duracionEstimadaMinutos ?? 60,
+                                variaPorCilindraje: variaCilindraje,
+                              );
+
+                              debugPrint('⏳ Enviando servicio a Firestore: ${modelo.toMap()}');
+
+                              if (esEdicion) {
+                                await _servicioRepository.actualizarServicio(modelo);
+                              } else {
+                                await _servicioRepository.crearServicio(modelo);
+                              }
+
+                              debugPrint('✅ Guardado completado en Firestore');
+
+                              if (dialogContext.mounted) {
+                                Navigator.of(dialogContext).pop();
+                              }
+                            } catch (e, stackTrace) {
+                              debugPrint('❌ Error al guardar (${e.runtimeType}): $e');
+                              debugPrint('$stackTrace');
+                              setDialogState(() {
+                                guardando = false;
+                                mensajeError = 'Error (${e.runtimeType}): $e';
+                              });
+                            }
                         },
                   child: Text(
                     guardando
